@@ -6,7 +6,7 @@
 3. Si la fuerza **supera el umbral**, lanza una **corrutina** que:
    - **Guarda** el registro (fecha, hora y fuerza) en **Room**.
    - Manda un **POST con Retrofit** a `http://localhost:8080/api`.
-4. Como esa API no existe, sale **"No se pudo conectar al servidor"**. Eso es el **manejo de errores**: la app no se cierra.
+4. Como esa API no existe, sale **"No se pudo conectar al servidor"** junto con el motivo real, el número de intento, la fuerza y la hora (mensaje **dinámico**). Eso es el **manejo de errores**: la app no se cierra.
 
 > Con el teléfono quieto marca ≈ **9.8 m/s²** (la gravedad). Pon el umbral en ~15 y agítalo.
 
@@ -59,15 +59,24 @@
 - Las funciones `suspend` solo se pueden llamar dentro de una corrutina.
 
 ### Manejo de errores de conexión
-```kotlin
+Resumen de lo que hace `MovimientoRepository.kt` (el código completo está en ese archivo):
+
+```text
 try {
-    val r = api.enviarMovimiento(...)
-    if (r.isSuccessful) "Enviado" else "Error ${r.code()}"   // el servidor respondió
-} catch (e: IOException) {
-    "No se pudo conectar al servidor"                         // NO hay servidor / sin internet
-}
+    respuesta = api.enviarMovimiento(datos)
+    si respuesta.isSuccessful  →  null   (sin error → no se muestra alerta)
+    si no                      →  "⚠️ Error 404 / 500"      (el servidor respondió con error)
+} catch (ConnectException)     →  "❌ No se pudo conectar al servidor: " + e.message
+  catch (SocketTimeoutException) →  "❌ ... tiempo de espera agotado"
+  catch (UnknownHostException) →  "❌ ... dirección desconocida"
 ```
-- **IOException** → no hubo conexión (es el que sale en el examen).
+- La alerta es **dinámica**:
+  - Si **no hay error**, el repositorio regresa `null` y la alerta **no aparece**.
+  - Si **hay error**, regresa el texto y aparece una tarjeta roja con un botón **X** para cerrarla.
+  - En la pantalla se hace con `errorServidor?.let { ... }` (= "si no es null, dibuja la alerta").
+- El texto también cambia en cada intento. Muestra el número de intento, la fuerza, la hora y el **motivo real** del error (`e.message`). Ejemplo:
+  `Intento #3 → ❌ No se pudo conectar al servidor: Failed to connect to localhost/127.0.0.1:8080`
+- **ConnectException** (es un tipo de IOException) → no hubo conexión (es el que sale en el examen).
 - **Código 404/500** → el servidor sí contestó, pero con error.
 - Sin el `try/catch` la app **se cerraría (crash)**.
 
@@ -77,3 +86,13 @@ try {
 - En `onDispose` hacemos `unregisterListener` para no gastar batería.
 
 ---
+
+## Preguntas que te puede hacer el profe (respuesta corta)
+- **¿Por qué se usa un Repositorio?** → Para que el ViewModel no sepa de dónde vienen los datos (Room o internet).
+- **¿Por qué `suspend`?** → Porque la operación tarda y debe correr en una corrutina sin bloquear la pantalla.
+- **¿Qué pasa si no hay servidor?** → Se lanza una `ConnectException` (un tipo de `IOException`). La atrapo con `catch` y aparece la alerta "No se pudo conectar" con el motivo. El dato igual queda guardado en Room.
+- **¿Cómo haces que la alerta solo salga si hay error?** → El estado `errorServidor` es `String?`. Si todo sale bien vale `null` y no se dibuja nada; si falla tiene el texto y la pantalla muestra la tarjeta roja.
+- **¿Qué es `localhost` en el emulador?** → Es el propio emulador. Para llegar a la PC se usa `10.0.2.2`.
+- **¿Por qué esperar 2 segundos entre registros?** → El sensor manda unas 60 lecturas por segundo; sin espera se harían cientos de POST.
+- **¿Qué es un StateFlow?** → Una variable "observable": cuando cambia, la pantalla se entera y se redibuja.
+- **¿Cómo se calcula la fuerza G?** → `√(x² + y² + z²)` con los 3 valores del acelerómetro, en m/s².

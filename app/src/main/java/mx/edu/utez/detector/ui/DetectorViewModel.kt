@@ -47,9 +47,11 @@ class DetectorViewModel(application: Application) : AndroidViewModel(application
     private val _umbral = MutableStateFlow(15f)
     val umbral: StateFlow<Float> = _umbral.asStateFlow()
 
-    // Mensaje del servidor ("No se pudo conectar..." etc.)
-    private val _mensajeServidor = MutableStateFlow("Esperando movimiento...")
-    val mensajeServidor: StateFlow<String> = _mensajeServidor.asStateFlow()
+    // Mensaje de ERROR del servidor.
+    //   null   → no hay error → la alerta NO se muestra
+    //   String → hubo error   → la alerta SÍ aparece con el detalle
+    private val _errorServidor = MutableStateFlow<String?>(null)
+    val errorServidor: StateFlow<String?> = _errorServidor.asStateFlow()
 
     // Historial guardado en Room. stateIn convierte el Flow en StateFlow para Compose.
     val movimientos: StateFlow<List<MovimientoEntity>> = repository.movimientos
@@ -94,12 +96,21 @@ class DetectorViewModel(application: Application) : AndroidViewModel(application
             repository.guardarLocal(fuerzaG, fecha)
 
             // 2) Intentar mandar al servidor
-            intentos++   // contamos cada intento para que el mensaje cambie cada vez
-            _mensajeServidor.value = "Enviando intento #$intentos (%.2f m/s²)...".format(fuerzaG)
-            val resultado = repository.enviarAlServidor(fuerzaG, formato.format(Date(fecha)))
-            // Mensaje DINÁMICO: número de intento + lo que respondió el repositorio
-            _mensajeServidor.value = "Intento #$intentos → $resultado"
+            val numero = ++intentos   // contamos cada intento para que el mensaje cambie cada vez
+            val error = repository.enviarAlServidor(fuerzaG, formato.format(Date(fecha)))
+
+            // 3) Mensaje DINÁMICO: solo existe si hubo error
+            _errorServidor.value = if (error == null) {
+                null                              // ✅ salió bien → se oculta la alerta
+            } else {
+                "Intento #$numero → $error"       // ❌ falló → se muestra con el detalle
+            }
         }
+    }
+
+    /** Botón "X" de la alerta: el usuario la cierra */
+    fun cerrarAlerta() {
+        _errorServidor.value = null
     }
 
     /** Botón "Borrar historial" */

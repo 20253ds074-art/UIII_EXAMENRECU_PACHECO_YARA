@@ -36,12 +36,15 @@ class MovimientoRepository(
 
     // ---------------- RETROFIT (servidor) + MANEJO DE ERRORES ----------------
     /**
-     * Manda el POST y regresa un TEXTO DINÁMICO con el resultado para mostrarlo en pantalla.
-     * "Dinámico" = el mensaje cambia según lo que pasó de verdad: incluye la fuerza,
-     * la hora, la dirección y el MOTIVO real del error (e.message), no un texto fijo.
+     * Manda el POST y regresa:
+     *   - null   → si TODO salió bien (no hay error, no hay nada que mostrar)
+     *   - String → si hubo un ERROR, con el detalle para mostrar la alerta en pantalla.
+     *
+     * "String?" (con el signo ?) significa que puede ser texto O null.
+     * El mensaje es DINÁMICO: incluye la fuerza, la hora y el MOTIVO real del error (e.message).
      * try/catch evita que la app se cierre (crash) si no hay servidor.
      */
-    suspend fun enviarAlServidor(fuerza: Float, fechaTexto: String): String {
+    suspend fun enviarAlServidor(fuerza: Float, fechaTexto: String): String? {
         // Datos que se repiten en todos los mensajes (con "%.2f" mostramos 2 decimales)
         val datos = "Fuerza %.2f m/s² · $fechaTexto".format(fuerza)
         val url = RetrofitClient.BASE_URL + "api"
@@ -50,7 +53,7 @@ class MovimientoRepository(
             val respuesta = api.enviarMovimiento(MovimientoRequest(fuerza, fechaTexto))
 
             if (respuesta.isSuccessful) {
-                "✅ Enviado a $url (código ${respuesta.code()})\n$datos"
+                null   // ✅ Sin error → no regresamos mensaje, la alerta NO aparece
             } else {
                 // El servidor SÍ respondió pero con error (404, 500...)
                 "⚠️ El servidor respondió con error ${respuesta.code()} (${respuesta.message()})\n$datos"

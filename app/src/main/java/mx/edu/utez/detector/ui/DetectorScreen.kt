@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -49,7 +50,7 @@ fun DetectorScreen(
     // collectAsStateWithLifecycle: "observa" el StateFlow. Si cambia → se redibuja la pantalla.
     val fuerza by viewModel.fuerza.collectAsStateWithLifecycle()
     val umbral by viewModel.umbral.collectAsStateWithLifecycle()
-    val mensaje by viewModel.mensajeServidor.collectAsStateWithLifecycle()
+    val errorServidor by viewModel.errorServidor.collectAsStateWithLifecycle()
     val movimientos by viewModel.movimientos.collectAsStateWithLifecycle()
 
     // Encendemos el sensor; cada lectura se la pasamos al ViewModel
@@ -107,14 +108,29 @@ fun DetectorScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        // ---------- 3. ESTADO DE LA CONEXIÓN (Retrofit) ----------
-        // El texto cambia solo cada vez que el ViewModel actualiza "mensajeServidor".
-        // Si es un error (empieza con ❌) lo pintamos de rojo.
-        Text(
-            text = "Servidor: $mensaje",
-            fontWeight = FontWeight.SemiBold,
-            color = if (mensaje.contains("❌")) Color.Red else Color.Unspecified
-        )
+        // ---------- 3. ALERTA DEL SERVIDOR (solo si HAY ERROR) ----------
+        // Esto es lo DINÁMICO: la alerta solo EXISTE cuando errorServidor tiene texto.
+        // Si es null (no hay error), no se dibuja nada.
+        // "?.let { }" = "si NO es null, haz esto con el valor" (es como un if (error != null)).
+        errorServidor?.let { error ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Text(
+                        text = error,                       // el detalle real del error
+                        color = Color(0xFFC62828),
+                        modifier = Modifier.weight(1f)
+                    )
+                    // Botón para cerrar la alerta
+                    TextButton(onClick = { viewModel.cerrarAlerta() }) { Text("X") }
+                }
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider()
